@@ -1,0 +1,42 @@
+[package]
+name = "nethsecurity_network"
+version = "0.1.0"
+edition = "2021"
+authors = ["Ricard Tech"]
+description = "NethSecurity Network - Painel de Fluxos em Tempo Real, Topologia e Inteligência de Rede estilo UniFi Network"
+
+[dependencies]
+# Async Runtime & Servidor HTTP / WebSockets
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.7", features = ["ws", "macros"] }
+tower = { version = "0.4", features = ["util"] }
+tower-http = { version = "0.5", features = ["cors", "trace", "fs"] }
+
+# Serialização & JSON
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+
+# WebSockets & Concorrência
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+dashmap = "6"
+
+# Embutir Frontend Web no Binário (Zero dependências externas)
+rust-embed = "8.5"
+mime_guess = "2.0"
+
+# Logs e Observabilidade
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+dns-lookup = "4.0.2"
+
+# Segurança & Criptografia de Sessão
+rand = "0.8"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

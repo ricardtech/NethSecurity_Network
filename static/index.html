@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NethSecurity Network - Painel de Rede e Live Flows</title>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Header / Barra de Navegação Superior UniFi Style -->
+  <header class="top-nav">
+    <div class="nav-brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </div>
+      <div class="brand-info">
+        <span class="brand-title">NethSecurity Network</span>
+        <span class="brand-sub">UniFi Network Edition</span>
+      </div>
+    </div>
+
+    <!-- Navegação por Abas -->
+    <nav class="nav-tabs">
+      <button class="nav-tab active" data-tab="dashboard">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Visão Geral
+      </button>
+      <button class="nav-tab" data-tab="liveflows">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Live Flows
+        <span class="badge-pulse" id="badge-flows-count">0</span>
+      </button>
+      <button class="nav-tab" data-tab="devices">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        Dispositivos
+        <span class="badge-count" id="badge-devices-count">0</span>
+      </button>
+      <button class="nav-tab" data-tab="topology">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><line x1="12" y1="8" x2="5" y2="16"/><line x1="12" y1="8" x2="19" y2="16"/></svg>
+        Topologia
+      </button>
+      <button class="nav-tab" data-tab="firewall">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Firewall & Zonas
+      </button>
+    </nav>
+
+    <!-- Status do Gateway & Conexão em Tempo Real -->
+    <div class="nav-status">
+      <div class="status-indicator">
+        <span class="pulse-dot"></span>
+        <span id="gateway-status">192.168.16.1 (Online - Tempo Real)</span>
+      </div>
+      <div class="uptime-badge" id="system-uptime" title="Tempo de atividade">
+        Uptime: --
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="main-container">
+    <!-- ABA 1: VISÃO GERAL (DASHBOARD) -->
+    <section id="tab-dashboard" class="tab-pane active">
+      <div class="metrics-grid">
+        <div class="card metric-card">
+          <div class="metric-header">
+            <span class="metric-label">Download WAN (Internet)</span>
+            <span class="metric-icon rx-icon">↓</span>
+          </div>
+          <div class="metric-value" id="wan-download">0.00 Mbps</div>
+          <div class="metric-footer">Velocidade em tempo real</div>
+        </div>
+
+        <div class="card metric-card">
+          <div class="metric-header">
+            <span class="metric-label">Upload WAN (Internet)</span>
+            <span class="metric-icon tx-icon">↑</span>
+          </div>
+          <div class="metric-value" id="wan-upload">0.00 Mbps</div>
+          <div class="metric-footer">Velocidade em tempo real</div>
+        </div>
+
+        <div class="card metric-card">
+          <div class="metric-header">
+            <span class="metric-label">Fluxos Conntrack Ativos</span>
+            <span class="metric-icon flow-icon">⚡</span>
+          </div>
+          <div class="metric-value" id="total-flows">0</div>
+          <div class="metric-footer">Conexões no kernel Linux</div>
+        </div>
+
+        <div class="card metric-card">
+          <div class="metric-header">
+            <span class="metric-label">Dispositivos Conectados</span>
+            <span class="metric-icon dev-icon">📱</span>
+          </div>
+          <div class="metric-value" id="total-devices">0</div>
+          <div class="metric-footer">Clientes na rede local</div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="card chart-card">
+          <div class="card-header">
+            <h3>Tráfego de Rede em Tempo Real</h3>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="dot-legend rx"></span> Download</span>
+              <span class="legend-item"><span class="dot-legend tx"></span> Upload</span>
+            </div>
+          </div>
+          <div class="chart-wrapper">
+            <canvas id="traffic-canvas" width="800" height="240"></canvas>
+          </div>
+        </div>
+
+        <div class="card top-consumers-card">
+          <div class="card-header">
+            <h3>Dispositivos Mais Ativos</h3>
+            <button class="btn-link" onclick="switchTab('devices')">Ver todos</button>
+          </div>
+          <div class="top-list" id="top-devices-list">
+            <div class="empty-state">Carregando dispositivos...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card dpi-card">
+        <div class="card-header">
+          <h3>Classificação de Aplicações (DPI & Netify)</h3>
+          <span class="text-muted">Distribuição de protocolos e serviços na rede</span>
+        </div>
+        <div class="dpi-grid" id="dpi-applications-grid"></div>
+      </div>
+    </section>
+
+    <!-- ABA 2: LIVE FLOWS (FLUXOS EM TEMPO REAL) -->
+    <section id="tab-liveflows" class="tab-pane">
+      <div class="card flows-container">
+        <div class="flows-toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="flows-search" placeholder="Buscar por IP, nome do dispositivo, porta ou aplicação..." autocomplete="off">
+          </div>
+
+          <div class="filter-pills">
+            <button class="pill active" data-filter="all">Todos os Fluxos</button>
+            <button class="pill" data-filter="established">Conectados (ESTABLISHED)</button>
+            <button class="pill" data-filter="blocked">Bloqueados / Drop</button>
+            <button class="pill" data-filter="highspeed">Alta Velocidade (&gt; 50 KB/s)</button>
+          </div>
+
+          <div class="toolbar-stats" id="flows-summary">
+            Exibindo <strong id="flows-filtered-count">0</strong> fluxos
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="unifi-table">
+            <thead>
+              <tr>
+                <th>Horário</th>
+                <th>Origem (Cliente)</th>
+                <th style="width: 30px;"></th>
+                <th>Destino (Serviço)</th>
+                <th>Aplicação / DPI</th>
+                <th>Protocolo</th>
+                <th>Velocidade</th>
+                <th>Status</th>
+                <th style="text-align: right;">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="flows-tbody">
+              <tr>
+                <td colspan="9" class="empty-state">Aguardando telemetria em tempo real...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: DISPOSITIVOS (CLIENTES ESTILO UNIFI NETWORK) -->
+    <section id="tab-devices" class="tab-pane">
+      <div class="card devices-container">
+        <div class="devices-toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="devices-search" placeholder="Buscar por nome, fabricante ou IP..." autocomplete="off">
+          </div>
+          <div class="filter-pills">
+            <button class="pill active" data-devfilter="all">Todos</button>
+            <button class="pill" data-devfilter="smartphone">Smartphones</button>
+            <button class="pill" data-devfilter="desktop">Computadores</button>
+            <button class="pill" data-devfilter="tv">Smart TVs</button>
+            <button class="pill" data-devfilter="smartplug">Tomadas IoT</button>
+            <button class="pill" data-devfilter="router">Roteadores / APs</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="unifi-table">
+            <thead>
+              <tr>
+                <th>Dispositivo</th>
+                <th>Endereço IP</th>
+                <th>Endereço MAC</th>
+                <th>Fabricante</th>
+                <th>Conexão / Link</th>
+                <th>Velocidade Atual</th>
+                <th>Tráfego no Mês</th>
+                <th>Status</th>
+                <th style="text-align: right;">Controle</th>
+              </tr>
+            </thead>
+            <tbody id="devices-tbody">
+              <tr>
+                <td colspan="9" class="empty-state">Carregando dispositivos...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: TOPOLOGIA DE REDE (ESTILO UNIFI NETWORK 11) -->
+    <section id="tab-topology" class="tab-pane">
+      <div class="card topology-container">
+        <div class="topology-header">
+          <div>
+            <h3>Topologia da Rede (UniFi Network Topology)</h3>
+            <span class="text-muted">Hierarquia em tempo real com fluxo de pacotes e APs</span>
+          </div>
+          <div class="topology-legend">
+            <span class="legend-badge link-gbe">● Cabo GbE (1 Gbps)</span>
+            <span class="legend-badge link-wifi">● Wi-Fi</span>
+          </div>
+        </div>
+        <div class="topology-canvas-wrapper" id="topology-wrapper">
+          <svg id="topology-svg" width="100%" height="640"></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 5: FIREWALL & ZONAS -->
+    <section id="tab-firewall" class="tab-pane">
+      <div class="card firewall-container">
+        <div class="firewall-header">
+          <h3>Zone-Based Firewall (NethSecurity fw4 / nftables)</h3>
+          <p class="text-muted">Configuração de políticas e segurança de tráfego por zona de rede</p>
+        </div>
+
+        <div class="zones-grid">
+          <div class="zone-card zone-lan">
+            <div class="zone-title">
+              <span class="zone-badge">ZONA LAN</span>
+              <span class="status-pill active">Ativa</span>
+            </div>
+            <div class="zone-details">
+              <div><strong>Redes:</strong> lan, wg0, wg2</div>
+              <div><strong>Entrada:</strong> <span class="tag-accept">ACCEPT</span></div>
+              <div><strong>Saída:</strong> <span class="tag-accept">ACCEPT</span></div>
+              <div><strong>Encaminhamento:</strong> <span class="tag-accept">ACCEPT</span></div>
+            </div>
+          </div>
+
+          <div class="zone-card zone-wan">
+            <div class="zone-title">
+              <span class="zone-badge wan">ZONA WAN (INTERNET)</span>
+              <span class="status-pill active">Protegida</span>
+            </div>
+            <div class="zone-details">
+              <div><strong>Interface:</strong> wan, wan_6, pppoe-wan</div>
+              <div><strong>Entrada:</strong> <span class="tag-reject">REJECT (Bloqueio)</span></div>
+              <div><strong>Saída:</strong> <span class="tag-accept">ACCEPT</span></div>
+              <div><strong>Encaminhamento:</strong> <span class="tag-reject">REJECT</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="firewall-rules-section">
+          <h4>Regras de Encaminhamento Ativas no Kernel</h4>
+          <div class="table-responsive">
+            <table class="unifi-table">
+              <thead>
+                <tr>
+                  <th>Nome da Regra</th>
+                  <th>Origem</th>
+                  <th>Destino</th>
+                  <th>Protocolo</th>
+                  <th>Ação (Target)</th>
+                  <th>Log</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="firewall-rules-tbody">
+                <tr>
+                  <td>Allow-ICMPv6-Forward</td>
+                  <td>ZONA WAN</td>
+                  <td>Todas as Redes (*)</td>
+                  <td>ICMP (echo-request, unreachable)</td>
+                  <td><span class="badge-accept">ACCEPT</span></td>
+                  <td>Não</td>
+                  <td><span class="status-pill active">Ativa</span></td>
+                </tr>
+                <tr>
+                  <td>Allow-DHCP-Renew</td>
+                  <td>ZONA WAN</td>
+                  <td>Firewall Local</td>
+                  <td>UDP (Portas 67/68)</td>
+                  <td><span class="badge-accept">ACCEPT</span></td>
+                  <td>Não</td>
+                  <td><span class="status-pill active">Ativa</span></td>
+                </tr>
+                <tr>
+                  <td>Drop-Invalid-Packets</td>
+                  <td>Todas as Redes (*)</td>
+                  <td>Todas as Redes (*)</td>
+                  <td>TCP/UDP (Estado Inválido)</td>
+                  <td><span class="badge-drop">DROP</span></td>
+                  <td>Sim</td>
+                  <td><span class="status-pill active">Ativa</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast">Ação concluída com sucesso</div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

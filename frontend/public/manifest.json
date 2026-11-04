@@ -1,0 +1,18 @@
+{
+  "name": "NethSecurity Network",
+  "short_name": "NethSec",
+  "description": "Painel de Fluxos em Tempo Real e Observabilidade UniFi Network",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c1322",
+  "theme_color": "#0070f3",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
