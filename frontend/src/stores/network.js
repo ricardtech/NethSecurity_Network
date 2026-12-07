@@ -113,37 +113,51 @@ export const useNetworkStore = defineStore('network', () => {
       isConnected.value = true;
     };
 
+    let lastCacheWrite = 0;
     ws.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
         if (data.type === 'telemetry') {
+          const now = Date.now();
+          const shouldPersist = now - lastCacheWrite >= 10000;
           if (data.stats) {
             stats.value = data.stats;
-            try { localStorage.setItem('ns_cache_stats', JSON.stringify(data.stats)); } catch {}
+            if (shouldPersist) {
+              try { localStorage.setItem('ns_cache_stats', JSON.stringify(data.stats)); } catch {}
+            }
           }
           if (data.flows) {
             flows.value = data.flows;
-            try { localStorage.setItem('ns_cache_flows', JSON.stringify(data.flows)); } catch {}
           }
           if (data.devices) {
             devices.value = data.devices;
-            try { localStorage.setItem('ns_cache_devices', JSON.stringify(data.devices)); } catch {}
+            if (shouldPersist) {
+              try { localStorage.setItem('ns_cache_devices', JSON.stringify(data.devices)); } catch {}
+            }
             if (selectedDevice.value) {
               const updated = data.devices.find((d) => d.mac === selectedDevice.value.mac);
               if (updated) selectedDevice.value = updated;
             }
           }
+          if (shouldPersist) lastCacheWrite = now;
         }
       } catch (err) {
         console.error('Erro processando WebSocket:', err);
       }
     };
 
-    ws.onclose = (event) => {
+    ws.onclose = async (event) => {
       isConnected.value = false;
       if (event.code === 1008 || event.code === 4401) {
         authStore.logout();
         return;
+      }
+      if (event.code === 1006 && typeof authStore.checkAuth === 'function') {
+        const valid = await authStore.checkAuth().catch(() => false);
+        if (!valid) {
+          authStore.logout();
+          return;
+        }
       }
       if (authStore.isAuthenticated) {
         reconnectTimer = setTimeout(connect, 2000);

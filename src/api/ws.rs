@@ -78,11 +78,31 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
         }
     }
 
-    // 2. Loop de streaming contínuo das atualizações em tempo real
+    // 2. Loop de streaming contínuo das atualizações em tempo real + heartbeat Ping
     let mut send_task = tokio::spawn(async move {
-        while let Ok(msg) = rx.recv().await {
-            if sender.send(Message::Text(msg.into())).await.is_err() {
-                break;
+        let mut ping_interval = tokio::time::interval(std::time::Duration::from_secs(25));
+        ping_interval.tick().await;
+        loop {
+            tokio::select! {
+                recv_res = rx.recv() => {
+                    match recv_res {
+                        Ok(msg) => {
+                            if sender.send(Message::Text(msg.into())).await.is_err() {
+                                break;
+                            }
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                            tracing::warn!("WebSocket cliente atrasou {} frames; mantendo conexão ativa", skipped);
+                            continue;
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    }
+                }
+                _ = ping_interval.tick() => {
+                    if sender.send(Message::Ping(Vec::new().into())).await.is_err() {
+                        break;
+                    }
+                }
             }
         }
     });

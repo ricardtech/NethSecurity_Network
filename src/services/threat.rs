@@ -88,10 +88,14 @@ impl ThreatService {
     }
 
     pub async fn toggle_country(&self, country_code: &str) -> Result<bool, String> {
-        let code_lower = country_code.to_lowercase();
+        let trimmed = country_code.trim();
+        if trimmed.len() != 2 || !trimmed.chars().all(|c| c.is_ascii_alphabetic()) {
+            return Err("Código de país inválido (esperado ISO-2)".to_string());
+        }
+        let code_lower = trimmed.to_ascii_lowercase();
         let is_blocked = {
             let r = self.blocked_countries.read().await;
-            r.contains(&country_code.to_uppercase())
+            r.contains(&trimmed.to_ascii_uppercase())
         };
 
         let cmd = if is_blocked {
@@ -126,13 +130,17 @@ impl ThreatService {
     }
 
     pub async fn toggle_dpi_app(&self, app_id: &str) -> Result<bool, String> {
+        let trimmed = app_id.trim();
+        if !Self::DPI_APPS_CATALOG.iter().any(|&(id, _, _, _)| id == trimmed) {
+            return Err("Aplicativo DPI inválido".to_string());
+        }
         let active = self.fetch_dpi_apps().await;
-        let is_currently_blocked = active.iter().find(|a| a.id == app_id).map(|a| a.blocked).unwrap_or(false);
+        let is_currently_blocked = active.iter().find(|a| a.id == trimmed).map(|a| a.blocked).unwrap_or(false);
         let action = if is_currently_blocked { "unblock" } else { "block" };
 
         let py_cmd = format!(
             r#"python3 -c "from euci import EUci; from nethsec import dpi; app_id = '{}'; action = '{}'; e = EUci(); rules = dpi.list_rules(e); grps = dpi.list_appgroups(e).get('data', []); target_grp = next((g for g in grps if app_id in g.get('applications', [])), None); [dpi.delete_rule(e, r['id']) for r in rules if target_grp and any(rg['id'] == target_grp['id'] for rg in r.get('appgroups', []))]; [dpi.delete_appgroup(e, target_grp['id']) if target_grp else None]; [dpi.add_rule(e, f'Bloquear {{app_id}}', True, 'block', [], [dpi.add_appgroup(e, f'unifi_{{app_id}}', [app_id], [], [], [])], 'top') if action == 'block' else None]" 2>/dev/null"#,
-            app_id, action
+            trimmed, action
         );
 
         self.exec_command(&py_cmd).await;

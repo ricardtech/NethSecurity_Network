@@ -101,16 +101,28 @@ impl AppState {
 
     /// Derruba uma conexão conntrack (Drop connection)
     pub async fn drop_flow(&self, flow_id: &str) -> Result<(), String> {
-        let cmd = format!("ubus call ns.conntrack drop '{{\"id\":\"{}\"}}'", flow_id);
+        let trimmed = flow_id.trim();
+        if trimmed.is_empty()
+            || trimmed.len() > 64
+            || !trimmed.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
+        {
+            return Err("flow_id inválido".to_string());
+        }
+        let cmd = format!("ubus call ns.conntrack drop '{{\"id\":\"{}\"}}'", trimmed);
         self.execute_firewall_command(&cmd).await
     }
 
     /// Bloqueia ou desbloqueia o IP de um dispositivo
     pub async fn toggle_block_device(&self, ip: &str, block: bool) -> Result<(), String> {
+        let parsed_ip: std::net::IpAddr = ip
+            .trim()
+            .parse()
+            .map_err(|_| "Endereço IP inválido".to_string())?;
+        let ip_str = parsed_ip.to_string();
         let cmd = if block {
-            format!("ubus call ns.threatshield add-blocked '{{\"address\":\"{}\",\"description\":\"Bloqueado via NethSecurity Network\"}}'", ip)
+            format!("ubus call ns.threatshield add-blocked '{{\"address\":\"{}\",\"description\":\"Bloqueado via NethSecurity Network\"}}'", ip_str)
         } else {
-            format!("ubus call ns.threatshield delete-blocked '{{\"address\":\"{}\"}}'", ip)
+            format!("ubus call ns.threatshield delete-blocked '{{\"address\":\"{}\"}}'", ip_str)
         };
         self.execute_firewall_command(&cmd).await
     }

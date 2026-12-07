@@ -3,14 +3,15 @@ use std::net::IpAddr;
 use std::sync::LazyLock;
 
 /// Cache Global Thread-Safe de DNS Reverso e Mapeamento de Domínios
-static RDNS_CACHE: LazyLock<DashMap<String, String>> = LazyLock::new(DashMap::new);
+/// `Some(nome)` = resolvido; `None` = em andamento ou sem PTR (evita loop infinito de rDNS)
+static RDNS_CACHE: LazyLock<DashMap<String, Option<String>>> = LazyLock::new(DashMap::new);
 
 pub struct RdnsResolver;
 
 impl RdnsResolver {
     /// Obtém o domínio/link amigável de um IP externo.
     /// Se já estiver no cache, retorna imediatamente.
-    /// Caso contrário, dispara uma resolução assíncrona de PTR e retorna a melhor estimativa.
+    /// Caso contrário, dispara uma resolução assíncrona de PTR uma única vez e retorna a melhor estimativa.
     pub fn resolve_or_guess(ip_str: &str, port: u16) -> String {
         let clean_ip = if let Ok(addr) = ip_str.parse::<IpAddr>() {
             addr.to_string()
@@ -18,39 +19,59 @@ impl RdnsResolver {
             ip_str.to_string()
         };
 
-        // 1. Verificar se já temos no cache
+        // 1. Verificar se já temos no cache (resolvido, pendente ou falha)
         if let Some(entry) = RDNS_CACHE.get(&clean_ip) {
-            return entry.value().clone();
+            if let Some(resolved) = entry.value() {
+                return resolved.clone();
+            }
+            return Self::fallback_label(port);
         }
 
         // 2. Mapeamentos rápidos conhecidos por blocos de IP / ASNs
         if let Some(known) = Self::match_known_asn_or_cloud(&clean_ip) {
-            RDNS_CACHE.insert(clean_ip.clone(), known.clone());
+            if RDNS_CACHE.len() < 20_000 {
+                RDNS_CACHE.insert(clean_ip, Some(known.clone()));
+            }
             return known;
         }
 
         // 3. Se for IP privado / LAN / Loopback ou prefixo do provedor local
-        if clean_ip.starts_with("192.168.") 
-            || clean_ip.starts_with("10.") 
-            || clean_ip.starts_with("127.") 
+        if clean_ip.starts_with("192.168.")
+            || clean_ip.starts_with("10.")
+            || clean_ip.starts_with("127.")
             || clean_ip.starts_with("fe80:")
             || clean_ip.starts_with("2804:27b0:")
         {
             return "Rede Local / Provedor (LAN)".to_string();
         }
 
-        // 4. Disparar resolução assíncrona via getnameinfo (PTR) em background
-        let ip_to_resolve = clean_ip.clone();
-        tokio::task::spawn_blocking(move || {
-            if let Ok(addr) = ip_to_resolve.parse::<IpAddr>() {
-                if let Ok(hostname) = dns_lookup::lookup_addr(&addr) {
-                    let friendly_name = Self::clean_hostname(&hostname, &ip_to_resolve);
-                    RDNS_CACHE.insert(ip_to_resolve, friendly_name);
-                }
-            }
+        // 4. Marca imediatamente como pendente antes de disparar spawn_blocking (evita avalanche de threads/DNS)
+        if RDNS_CACHE.len() >= 20_000 {
+            RDNS_CACHE.clear();
+        }
+        let mut should_spawn = false;
+        RDNS_CACHE.entry(clean_ip.clone()).or_insert_with(|| {
+            should_spawn = true;
+            None
         });
 
+        if should_spawn {
+            let ip_to_resolve = clean_ip;
+            tokio::task::spawn_blocking(move || {
+                if let Ok(addr) = ip_to_resolve.parse::<IpAddr>() {
+                    if let Ok(hostname) = dns_lookup::lookup_addr(&addr) {
+                        let friendly_name = Self::clean_hostname(&hostname, &ip_to_resolve);
+                        RDNS_CACHE.insert(ip_to_resolve, Some(friendly_name));
+                    }
+                }
+            });
+        }
+
         // 5. Enquanto a consulta rDNS corre em segundo plano, retorna a identificação amigável do serviço
+        Self::fallback_label(port)
+    }
+
+    fn fallback_label(port: u16) -> String {
         match port {
             443 => "Web HTTPS (TLS)".to_string(),
             80 => "Web HTTP".to_string(),

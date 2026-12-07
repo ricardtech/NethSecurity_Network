@@ -1,6 +1,6 @@
 [package]
 name = "nethsecurity_network"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 authors = ["Ricard Tech"]
 description = "NethSecurity Network - Painel de Fluxos em Tempo Real, Topologia e Inteligência de Rede estilo UniFi Network"
